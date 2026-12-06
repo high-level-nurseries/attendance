@@ -203,8 +203,7 @@ function getFingerprint() {
   return fpPromise;
 }
 /** ASCII فقط في الطلب حتى لا يتغير ترميز العربي. */
-function asciiJson(v) { return JSON.stringify(v).replace(/[\u007f-
-]/g, function (c) { return '\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4); }); }
+function asciiJson(v) { return JSON.stringify(v).replace(/[\u007f-\uffff]/g, function (c) { return '\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4); }); }
 function api(action, args) {
   var body = asciiJson({ action: action, token: S.token || '', args: args || {} });
   var ctrl = window.AbortController ? new AbortController() : null;
