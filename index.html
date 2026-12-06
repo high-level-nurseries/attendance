@@ -203,7 +203,8 @@ function getFingerprint() {
   return fpPromise;
 }
 /** ASCII فقط في الطلب حتى لا يتغير ترميز العربي. */
-function asciiJson(v) { return JSON.stringify(v).replace(/[\u007f-￿]/g, function (c) { return '\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4); }); }
+function asciiJson(v) { return JSON.stringify(v).replace(/[\u007f-
+]/g, function (c) { return '\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4); }); }
 function api(action, args) {
   var body = asciiJson({ action: action, token: S.token || '', args: args || {} });
   var ctrl = window.AbortController ? new AbortController() : null;
@@ -248,7 +249,8 @@ function getPosition() {
     }
     try { wid = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }); } catch (e) {}
     try { navigator.geolocation.getCurrentPosition(onPos, onErr, { enableHighAccuracy: false, timeout: 12000, maximumAge: 120000 }); } catch (e) {}
-    t1 = setTimeout(function () { if (best) finish(true, best); }, 9000);
+    t1 = setTimeout(function () { if (best && best.accuracy <= 1000) finish(true, best); }, 9000); /* 6/12: الموقع التقريبي (±كيلومترات) كان ينقبل بعد 9 ثواني ← «تبعدين 18512 م» */
+    setTimeout(function () { if (best && best.accuracy <= 3000) finish(true, best); }, 16000);
     t2 = setTimeout(function () { if (best) finish(true, best); else finish(false, new Error('ما قدرنا نحدد موقعك. ' + LOC_HELP)); }, 25000);
   });
 }
@@ -422,6 +424,7 @@ function mountPunch(el, greet) {
     if (err) { box.innerHTML = '<div class="err-box loc"><i class="fa-solid fa-location-crosshairs"></i><div>' + esc(err) + '<div style="margin-top:8px"><button class="btn sm ghost" id="loc-retry"><i class="fa-solid fa-rotate"></i> حاولي مرة ثانية</button></div></div></div>'; $('loc-retry').onclick = check; return; }
     if (!r) { box.innerHTML = ''; return; }
     if (r.noZones) { box.innerHTML = '<div class="hint-box loc"><i class="fa-solid fa-map-location-dot"></i><div>لا يوجد نطاق بصمة محدد لفرعك بعد. راجعي الإدارة.' + (st.allow ? '<br>البصمة مسموحة حاليًا من أي مكان.' : '') + '</div></div>'; return; }
+    if (!r.inside && st.acc > 1000) { box.innerHTML = '<div class="hint-box loc"><i class="fa-solid fa-location-crosshairs"></i><div><b>موقع جوالج غير دقيق</b> (الدقة ±' + (st.acc >= 1000 ? (Math.round(st.acc / 100) / 10) + ' كم' : st.acc + ' م') + ')، فالنظام ما يقدر يتأكد إنج داخل الحضانة.<br>' + esc(LOC_HELP) + '<br>أندرويد: شغّلي الموقع ← «دقة الموقع/تحسين الدقة».<div style="margin-top:8px"><button class="btn sm ghost" id="loc-retry"><i class="fa-solid fa-rotate"></i> تحديث الموقع</button></div></div></div>'; $('loc-retry').onclick = check; return; }
     if (r.inside) box.innerHTML = '<div class="ok-box loc"><i class="fa-solid fa-location-dot"></i><div><b>أنتِ داخل النطاق</b> — ' + esc(r.zoneName) + '<div class="tiny">تبعدين ' + r.distance + ' م عن المركز (المسموح ' + r.radius + ' م)</div></div></div>';
     else box.innerHTML = '<div class="hint-box loc"><i class="fa-solid fa-location-dot"></i><div><b>أنتِ خارج النطاق</b> — تبعدين ' + r.distance + ' م عن ' + esc(r.zoneName) + ' (المسموح ' + r.radius + ' م)' + (st.allow ? '<br>البصمة من خارج النطاق مسموحة حاليًا.' : '<br>الأزرار تنفتح أول ما تكونين داخل الحضانة.') + '<div style="margin-top:8px"><button class="btn sm ghost" id="loc-retry"><i class="fa-solid fa-rotate"></i> تحديث الموقع</button></div></div></div>';
     var rb = $('loc-retry'); if (rb) rb.onclick = check;
@@ -429,6 +432,7 @@ function mountPunch(el, greet) {
   function check() {
     st.checking = true; drawLoc();
     getPosition().then(function (c) {
+      st.acc = Math.round(c.accuracy || 0);
       return api('checkLocation', { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy });
     }).then(function (r) {
       st.checking = false; st.inside = !!r.inside; st.allow = !!r.allowOutside; drawLoc(r);
